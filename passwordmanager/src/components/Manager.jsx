@@ -4,17 +4,26 @@ import { useState } from 'react';
 import { ToastContainer, toast, Bounce } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
 import { v4 as uuidv4 } from 'uuid';
+import { fetchModule } from 'vite';
 const Manager = () => {
     const ref = useRef()
     const passwordRef = useRef()
     const [form, setForm] = useState({ site: "", username: "", password: "" })
     const [passwordArray, setPasswordArray] = useState([])
+    const getPasswords = async() => {
+
+        let req = await fetch("http://localhost:3000/")
+        let passwords = await req.json()
+       
+        console.log(passwords)
+        setPasswordArray(passwords)
+            
+        
+    }
 
     useEffect(() => {
-        let passwords = localStorage.getItem("passwords");
-        if (passwords) {
-            setPasswordArray(JSON.parse(passwords))
-        }
+        getPasswords()
+        
 
     }, [])
 
@@ -48,12 +57,16 @@ const Manager = () => {
     }
 
 
-    const savePassword = () => {
+    const savePassword = async () => {
         if (form.site.length > 3 && form.username.length > 3 && form.password.length > 3) {
-
+            //if any such id exists in the db, delete it
+            await fetch("http://localhost:3000/",{method: "DELETE", headers:{"Content-Type": "application/json"},
+            body:JSON.stringify({ id: form.id})})
             setPasswordArray([...passwordArray, { ...form, id: uuidv4() }])
-            localStorage.setItem("passwords", JSON.stringify([...passwordArray, { ...form, id: uuidv4() }]))
-            console.log([...passwordArray, form])
+            await fetch("http://localhost:3000/",{method: "POST", headers:{"Content-Type": "application/json"},
+            body:JSON.stringify({...form, id: uuidv4()})})
+            // localStorage.setItem("passwords", JSON.stringify([...passwordArray, { ...form, id: uuidv4() }]))
+            // console.log([...passwordArray, form])
             setForm({ site: "", username: "", password: "" })
             toast('Password Saved !', {
                 position: "top-right",
@@ -71,12 +84,14 @@ const Manager = () => {
             toast('Error: Length too short !')
         }
     }
-    const deletePassword = (id) => {
+    const deletePassword = async (id) => {
         let c = confirm("Are you sure you want to delte this password ?")
         if (c) {
 
             setPasswordArray(passwordArray.filter(item => item.id !== id))
-            localStorage.setItem("passwords", JSON.stringify(passwordArray.filter(item => item.id !== id)))
+            // localStorage.setItem("passwords", JSON.stringify(passwordArray.filter(item => item.id !== id)))
+            let res= await fetch("http://localhost:3000/",{method: "DELETE", headers:{"Content-Type": "application/json"},
+            body:JSON.stringify({ id})})
             toast('Password Deleted !', {
                 position: "top-right",
                 autoClose: 5000,
@@ -91,7 +106,7 @@ const Manager = () => {
     }
     const editPassword = (id) => {
 
-        setForm(passwordArray.filter(i => i.id === id)[0])
+        setForm({...passwordArray.filter(i => i.id === id)[0], id: id})
         setPasswordArray(passwordArray.filter(item => item.id !== id))
     }
 
@@ -200,7 +215,7 @@ const Manager = () => {
                                     </td>
                                     <td className='py-2 border border-white text-center'>
                                         <div className="flex items-center justify-center">
-                                            <span> {item.password} </span>
+                                            <span> {"*".repeat(item.password.length)} </span>
                                             <div className='lordiconcopy size-7 cursor-pointer' onClick={() => { copyText(item.password) }}>
 
                                                 <lord-icon
